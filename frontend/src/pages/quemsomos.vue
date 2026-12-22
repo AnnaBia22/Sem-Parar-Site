@@ -1,11 +1,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import axios from 'axios'
 import Header from '../components/header.vue'
 import Footer from '../components/footer.vue'
 import LoadingStatus from '../components/loading.vue'
 
-import { baseUrl } from '../constants/api.js'
+import { apiGet, mediaUrl } from '../lib/api.js'
+import { ENDPOINTS } from '../lib/endpoints.js'
 const VOLUNTARIAS = ref([])
 const loading = ref(true)
 
@@ -13,12 +13,12 @@ const getFotoUrl = (foto) => {
   if (!foto) return null
   const url = Array.isArray(foto) ? foto[0]?.url : foto.url
   if (!url) return null
-  return url.startsWith('http') ? url : `${baseUrl}${url}`
+  return mediaUrl(url)
 }
 
 const fetchVoluntarias = async () => {
   try {
-    const res = await axios.get(`${baseUrl}/api/voluntarias?pagination[pageSize]=200&populate[foto]=true`)
+    const res = await apiGet(ENDPOINTS.voluntarias)
     VOLUNTARIAS.value = (res.data?.data || []).map(v => ({
       ...v,
       foto: getFotoUrl(v.foto)

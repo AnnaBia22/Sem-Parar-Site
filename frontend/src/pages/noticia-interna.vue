@@ -53,7 +53,6 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import axios from 'axios'
 
 import Header from '../components/header.vue'
 import Footer from '../components/footer.vue'
@@ -62,7 +61,8 @@ import LoadingStatus from '../components/loading.vue'
 const route = useRoute()
 const loading = ref(true)
 const noticia = ref(null)
-import { baseUrl } from '../constants/api.js'
+import { apiGet, mediaUrl } from '../lib/api.js'
+import { ENDPOINTS, noticiaEndpoint } from '../lib/endpoints.js'
 const urlAtual = computed(() => window.location.href)
 
 const compartilharGeral = async () => {
@@ -109,9 +109,18 @@ const renderizarBlocos = (blocos) => {
 onMounted(async () => {
   const id = route.params.id
   try {
-    const res = await axios.get(`${baseUrl}/api/noticias/${id}?populate=*`)
-    if (res.data && res.data.data) {
-      const data = res.data.data.attributes || res.data.data
+    let item = null
+    try {
+      const res = await apiGet(noticiaEndpoint(id))
+      item = res.data?.data
+    } catch (erroDetalhe) {
+      // Sem cópia desta notícia: procura na lista de notícias salva.
+      const lista = await apiGet(ENDPOINTS.noticias)
+      item = (lista.data?.data || []).find(n => String(n.documentId || n.id) === String(id))
+      if (!item) throw erroDetalhe
+    }
+    if (item) {
+      const data = item.attributes || item
       const midiaCapa = data.capa?.[0] || data.capa?.data?.[0]?.attributes || data.capa?.data?.[0]
 
       noticia.value = {
@@ -125,7 +134,7 @@ onMounted(async () => {
               hour: '2-digit', minute: '2-digit',
             }).replace(',', ' às')
           : '',
-        foto: midiaCapa?.url ? (midiaCapa.url.startsWith('http') ? midiaCapa.url : baseUrl + midiaCapa.url) : null,
+        foto: mediaUrl(midiaCapa?.url),
         legenda: data.descricao_capa,
         conteudoRaw: data.conteudo
       }

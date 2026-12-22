@@ -5,6 +5,10 @@
   <main class="container" v-else>
     <h1 class="titulo-pagina">NOTÍCIAS</h1>
 
+    <p v-if="!noticias.length" class="aviso-vazio">
+      {{ erro ? 'Não conseguimos carregar as notícias agora. Tente novamente em alguns minutos.' : 'Ainda não há notícias publicadas.' }}
+    </p>
+
     <div class="lista-noticias">
       <RouterLink 
         v-for="noticia in noticias" 
@@ -29,18 +33,19 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import axios from 'axios'
 import Header from '../components/header.vue'
 import Footer from '../components/footer.vue'
 import LoadingStatus from '../components/loading.vue'
 
-import { baseUrl } from '../constants/api.js'
+import { apiGet, mediaUrl } from '../lib/api.js'
+import { ENDPOINTS } from '../lib/endpoints.js'
 const noticias = ref([])
 const loading = ref(true)
+const erro = ref(false)
 
 onMounted(async () => {
   try {
-    const res = await axios.get(`${baseUrl}/api/noticias?populate=*&sort=data_postagem:desc`)
+    const res = await apiGet(ENDPOINTS.noticias)
     
     if (res.data && res.data.data) {
       noticias.value = res.data.data.map(n => {
@@ -49,9 +54,7 @@ onMounted(async () => {
         const imgUrl = midiaCapa?.url
 
         // LOGICA DE VACINA PARA A URL DA FOTO
-        const fotoFinal = imgUrl 
-          ? (imgUrl.startsWith('http') ? imgUrl : `${baseUrl}${imgUrl}`) 
-          : 'https://picsum.photos/400/225'; // Proporção 16:9 também no placeholder
+        const fotoFinal = mediaUrl(imgUrl) || '/fallback/capa-padrao.svg'
 
         return {
           id: n.documentId || n.id,
@@ -67,6 +70,7 @@ onMounted(async () => {
     }
   } catch (e) { 
     console.error("Erro ao carregar notícias:", e) 
+    erro.value = true
   } finally { 
     loading.value = false 
   }
@@ -171,5 +175,11 @@ onMounted(async () => {
     width: 100%; 
     height: 180px;
   }
+}
+.aviso-vazio {
+  text-align: center;
+  color: #555;
+  margin: 40px auto;
+  max-width: 520px;
 }
 </style>

@@ -1,20 +1,21 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue';
-import axios from 'axios';
 import Header from '../components/header.vue';
 import Footer from '../components/footer.vue';
 import LoadingStatus from '../components/loading.vue';
 
-import { baseUrl } from '../constants/api.js'
+import { apiGet, mediaUrl } from '../lib/api.js'
+import { ENDPOINTS } from '../lib/endpoints.js'
 const dadosHome = ref(null);
 const cursos = ref([]);
 const loading = ref(true);
 const totalVoluntarias = ref(40);
+// Mostra "+50", "+60"...: arredonda para baixo, para múltiplos de 10, por causa do "+".
+const totalVoluntariasTexto = computed(() => `+${Math.floor(totalVoluntarias.value / 10) * 10}`);
 
 const fetchData = async () => {
   try {
-    const query = '?populate[banner_destaques][populate]=imagem&populate[cursos_abertos][populate]=icon&populate[lista_depoimentos]=*';
-    const res = await axios.get(`${baseUrl}/api/home${query}`);
+    const res = await apiGet(ENDPOINTS.home);
     dadosHome.value = res.data?.data?.attributes || res.data?.data;
   } catch (error) {
     console.error("Erro ao carregar home:", error);
@@ -23,21 +24,28 @@ const fetchData = async () => {
 
 const fetchCursos = async () => {
   try {
-    const res = await axios.get(`${baseUrl}/api/pagina-curso?populate[lista_cursos][populate]=*`);
+    const res = await apiGet(ENDPOINTS.paginaCurso);
     cursos.value = res.data?.data?.lista_cursos || [];
   } catch (error) {
     console.error("Erro ao carregar cursos:", error);
   }
 };
 
-const fetchTotalVoluntarias = async () => {
+// Uma só busca da lista de voluntárias alimenta o contador e as fotos de "Conheça quem ensina".
+const fetchVoluntarias = async () => {
   try {
-    const query = "?pagination[pageSize]=1&filters[categoria][$ne]=Legados";
-    const res = await axios.get(`${baseUrl}/api/voluntarias${query}`);
-    const total = res.data?.meta?.pagination?.total;
-    if (typeof total === "number") totalVoluntarias.value = total;
+    const res = await apiGet(ENDPOINTS.voluntarias);
+    const lista = res.data?.data || [];
+    const ativas = lista.filter(v => v.categoria !== 'Legados');
+    if (ativas.length) totalVoluntarias.value = ativas.length;
+    for (const mentor of mentoresEstaticos) {
+      const match = lista.find(v => v.nome === mentor.nome);
+      const foto = Array.isArray(match?.foto) ? match.foto[0] : match?.foto;
+      const url = mediaUrl(foto?.url);
+      if (url) mentor.foto = url;
+    }
   } catch (error) {
-    console.error("Erro ao carregar total de voluntárias:", error);
+    console.error("Erro ao carregar voluntárias:", error);
   }
 };
 
@@ -53,7 +61,7 @@ const getIconUrl = (icone) => {
     url = icone.url;
   }
   if (!url) return null;
-  return url.startsWith('http') ? url : `${baseUrl}${url}`;
+  return mediaUrl(url);
 };
 
 const bannersDestaque = computed(() => {
@@ -163,22 +171,6 @@ const mentoresEstaticos = [
   }
 ];
 
-const fetchFotosMentoras = async () => {
-  try {
-    const nomes = mentoresEstaticos.map(m => m.nome);
-    const query = nomes.map((nome, i) => `filters[$or][${i}][nome][$eq]=${encodeURIComponent(nome)}`).join('&');
-    const res = await axios.get(`${baseUrl}/api/voluntarias?${query}&populate[foto]=true`);
-    const encontradas = res.data?.data || [];
-    for (const mentor of mentoresEstaticos) {
-      const match = encontradas.find(v => v.nome === mentor.nome);
-      const url = match?.foto?.url;
-      if (url) mentor.foto = url.startsWith('http') ? url : `${baseUrl}${url}`;
-    }
-  } catch (error) {
-    console.error("Erro ao carregar fotos das mentoras:", error);
-  }
-};
-
 const indiceMentor = ref(0);
 const direcaoMentor = ref('next');
 
@@ -197,7 +189,7 @@ const onMentorEnter = makeSlideEnter(direcaoMentor);
 
 onMounted(async () => {
   loading.value = true;
-  await Promise.all([fetchData(), fetchCursos(), fetchTotalVoluntarias(), fetchFotosMentoras()]);
+  await Promise.all([fetchData(), fetchCursos(), fetchVoluntarias()]);
   loading.value = false;
 });
 </script>
@@ -246,7 +238,7 @@ onMounted(async () => {
             <span class="stat-label">ano de fundação</span>
           </div>
           <div class="stat">
-            <span class="stat-number">{{ totalVoluntarias }}</span>
+            <span class="stat-number">{{ totalVoluntariasTexto }}</span>
             <span class="stat-label">voluntárias</span>
           </div>
           <div class="stat">

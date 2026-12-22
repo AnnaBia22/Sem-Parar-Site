@@ -3,8 +3,8 @@ import { ref, onMounted } from 'vue';
 import Header from '../components/header.vue'
 import Footer from '../components/footer.vue'; 
 
-import { baseUrl as urlBase } from '../constants/api.js';
-const apiEndpoint = '/api/pagina-curso?populate[lista_cursos][populate]=*'; 
+import { apiGet, mediaUrl } from '../lib/api.js';
+import { ENDPOINTS } from '../lib/endpoints.js';
 
 const cursos = ref([]);
 const loading = ref(true);
@@ -29,19 +29,12 @@ const getImagemUrl = (icone) => {
     url = icone.url;
   }
 
-  if (url) {
-    if (url.startsWith('http')) return url;
-    return `${urlBase}${url}`;
-  }
-
-  return null;
+  return mediaUrl(url);
 };
 
 const fetchCursos = async () => {
   try {
-    const req = await fetch(`${urlBase}${apiEndpoint}`);
-    if (!req.ok) throw new Error(`Erro API: ${req.status}`);
-    const res = await req.json();
+    const { data: res } = await apiGet(ENDPOINTS.paginaCurso);
     
     if (res.data) {
         const lista = res.data.attributes?.lista_cursos || res.data.lista_cursos;
@@ -50,9 +43,9 @@ const fetchCursos = async () => {
 
   } catch (error) {
     console.error("Erro:", error);
-    erro.value = "Erro ao carregar.";
+    erro.value = "Não conseguimos carregar os cursos agora. Tente novamente em alguns minutos.";
   } finally {
-    setTimeout(() => { loading.value = false; }, 500);
+    loading.value = false;
   }
 };
 
