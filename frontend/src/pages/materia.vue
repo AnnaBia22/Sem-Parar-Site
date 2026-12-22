@@ -72,6 +72,11 @@
         </div>
       </section>
     </main>
+
+    <main class="container aviso-vazio" v-else>
+      <p>{{ erro ? 'Não conseguimos carregar este curso agora. Tente novamente em alguns minutos.' : 'Curso não encontrado.' }}</p>
+      <RouterLink to="/cursos">Voltar para cursos</RouterLink>
+    </main>
   </template>
   <Footer />
 </template>
@@ -79,23 +84,25 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import axios from 'axios'
 import Header from '../components/header.vue'
 import Footer from '../components/footer.vue'
 import LoadingStatus from '../components/loading.vue'
 
 const route = useRoute()
-import { baseUrl } from '../constants/api.js'
+import { apiGet } from '../lib/api.js'
+import { ENDPOINTS } from '../lib/endpoints.js'
 const materia = ref(null)
 const loading = ref(true)
+const erro = ref(false)
 const abaAtiva = ref('inscricoes')
 
 const fetchData = async () => {
   loading.value = true
   materia.value = null
+  erro.value = false
   try {
     const slugDaUrl = route.params.slug?.trim().toLowerCase()
-    const res = await axios.get(`${baseUrl}/api/materias?populate[inscricoes][populate]=*&populate[materiais][populate]=*`)
+    const res = await apiGet(ENDPOINTS.materias)
     
     if (res.data?.data) {
       const encontrada = res.data.data.find(m => {
@@ -108,6 +115,7 @@ const fetchData = async () => {
     }
   } catch (error) {
     console.error("Erro:", error)
+    erro.value = true
   } finally {
     loading.value = false
   }
