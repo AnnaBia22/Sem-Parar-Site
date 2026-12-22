@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { aplicarSeo } from '../lib/seo.js'
 
 import Home from '../pages/home.vue'
 import QuemSomos from '../pages/quemsomos.vue'
@@ -17,7 +18,11 @@ const routes = [
   { path: '/noticias/:id', component: () => import('../pages/noticia-interna.vue') }
 ]
 
-export default createRouter({
+const router = createRouter({
   history: createWebHistory(),
   routes
 })
+
+router.afterEach((to) => aplicarSeo(to.path))
+
+export default router

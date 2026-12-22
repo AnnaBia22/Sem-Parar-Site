@@ -51,11 +51,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import axios from 'axios'
 
 import Header from '../components/header.vue'
+import { aplicarSeo, SITE_NAME } from '../lib/seo.js'
 import Footer from '../components/footer.vue'
 import LoadingStatus from '../components/loading.vue'
 
@@ -64,6 +65,16 @@ const loading = ref(true)
 const noticia = ref(null)
 import { baseUrl } from '../constants/api.js'
 const urlAtual = computed(() => window.location.href)
+
+// Quando a notícia carrega, o título dela vai para a aba do navegador e para o Google.
+watch(noticia, (n) => {
+  if (n?.titulo) {
+    aplicarSeo(route.path, {
+      titulo: `${n.titulo} | ${SITE_NAME}`,
+      ...(n.subtitulo ? { descricao: n.subtitulo } : {}),
+    })
+  }
+})
 
 const compartilharGeral = async () => {
   if (navigator.share) {
